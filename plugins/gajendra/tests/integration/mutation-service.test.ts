@@ -102,6 +102,30 @@ describe("Gajendra mutation service", () => {
     expect(persisted).toMatch(/"keyHash": "[a-f0-9]{64}"/u);
   });
 
+  it("organizes only live open IDs and keeps context, unlisted work and an explicitly cleared NOW", async () => {
+    const service = createService(await temporaryDirectory());
+    const [now, study, next, other] = ["codex:thread-0", "codex:thread-1", "codex:thread-2", "claude:thread-a"] as const;
+    await service.mutate({ type: "set-current", threadId: now });
+    await service.mutate({ type: "set-level", threadId: study, level: "important" });
+    await service.mutate({ type: "set-context", threadId: study, context: "life" });
+    const batch = { type: "organize", focus: [study], important: [next], currentThreadId: null } as const;
+    for (const change of [{ important: [now] }, { important: [study] }, { currentThreadId: next },
+      { focus: [], important: [] }, { important: [next, "codex:missing"] }]) {
+      expect(await service.mutate({ ...batch, focus: [study], important: [next], ...change }))
+        .toMatchObject({ outcome: "rejected", revision: 3 });
+    }
+    const organized = await service.mutate({ ...batch, focus: [study], important: [next] });
+    expect(organized.snapshot.current?.id).toBe(now);
+    expect(organized.snapshot.focus[0]).toMatchObject({ id: study, context: "life" });
+    await service.mutate({ type: "set-work-completed", threadId: now, completed: true });
+    expect(await service.mutate({ ...batch, focus: [study], important: [other, now] }))
+      .toMatchObject({ outcome: "rejected", revision: 5, error: { code: "work-completed" } });
+    const result = await service.mutate({ ...batch, focus: [study], important: [other] });
+    expect(result.snapshot.current).toBeNull();
+    expect(result.snapshot.important.map(t => t.id)).toEqual([other, next]);
+    expect(result.snapshot.focus.find(t => t.id === now)?.workState).toBe("completed");
+  });
+
   it("rejects unknown thread/source/target IDs and commits an atomic cross-lane move-before", async () => {
     const directory = await temporaryDirectory();
     const service = createService(directory);
@@ -143,6 +167,10 @@ describe("Gajendra mutation service", () => {
     await expectRejected(service, {
       type: "move-before", threadId: "codex:thread-0", level: "important", currentThreadId: "codex:thread-0",
     }, "invalid-target");
+    await service.mutate({ mutation: { type: "set-work-completed", threadId: "codex:thread-1", completed: true } });
+    const restore = { type: "move-before", threadId: "codex:thread-0", level: "focus", beforeThreadId: "codex:thread-1" } as const;
+    await expectRejected(service, { ...restore, requireOpenTarget: true }, "invalid-target");
+    expect((await service.mutate({ mutation: restore })).outcome).toBe("applied");
   });
 
   it("applies a keyed move-before exactly once and replays its full atomic result", async () => {

@@ -1,6 +1,6 @@
 # Release checklist
 
-Current 0.4.0 evidence is linked from [Status](../STATUS.md), [product evals](EVALS.md) and the
+Historical 0.4.0 evidence is linked from [Status](../STATUS.md), [product evals](EVALS.md) and the
 [gauntlet report](../evidence/gauntlet/report.json). The current restricted gauntlet is **partial**,
 with native AX-driver gates not run.
 

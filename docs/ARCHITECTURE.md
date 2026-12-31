@@ -4,7 +4,7 @@ Gajendra — **One clear focus across your AI tools.** — keeps at most one sel
 and an Important queue while each provider retains its own sessions and credentials. Its promise is
 **One NOW. One short queue. One click back to the exact thread.**
 
-This describes the **0.4.0 source release**. Earlier installed receipts do not prove this
+This describes the **0.5.0 source tree**. Earlier installed receipts do not prove this
 release. Current installation/host acceptance, clean-Mac, physical accessibility, signing,
 notarization, and distribution require their own evidence.
 
@@ -15,9 +15,18 @@ flowchart LR
   Service --> Store["Private revisioned store"]
   Service --> MCP["Inline MCP App"]
   Service --> Native["macOS source client"]
+  Service --> Assistant["MCP tools and read-only ranking CLI"]
   MCP --> Open["Validated source destination"]
   Native --> Open
 ```
+
+The shared ranker reads the product projection and priority lanes, returning short-lived IDs
+and reasons for the Mac card. The embedded UI and MCP tools use the same ranking function.
+The host interprets the request. Ranking does not invoke a model or persist a suggestion.
+Single placements use the existing move-before path. Group placements recheck live provider
+IDs, validate the entire list, then save lane prefixes and any explicit NOW change in one
+revision-checked store transaction. Unmentioned priorities retain their relative order.
+See the [MCP guide](CODEX_EXTENSION.md#try-the-shortlist) for the user-facing contract.
 
 ## Authority and data
 

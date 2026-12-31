@@ -18,6 +18,7 @@ import {
   type ThreadSourceStatus,
   type ThreadContext,
 } from "../shared/contracts.js";
+import { rankThreads } from "../shared/ranking.js";
 import { validCompletedIds, validContinuations } from "./workflow.js";
 import { hashIdempotencyKey, isSha256Digest } from "./idempotency.js";
 import { hashReviewAcknowledgement, hashReviewThread } from "./review-acknowledgements.js";
@@ -122,6 +123,21 @@ export function applyMutation(
       next.reviewAcknowledgements = next.reviewAcknowledgements.filter((receipt) => receipt.signalHash !== signalHash);
     }
     return next;
+  }
+
+  if (mutation.type === "organize") {
+    const remaining = new Map(next.entries.map(entry => [entry.threadId, entry]));
+    const prefix = (level: StoredEntry["level"]) => mutation[level].map(id => {
+      const prior = remaining.get(id);
+      remaining.delete(id);
+      return storedEntry(id, level, prior?.addedAt ?? now.toISOString(), prior?.context);
+    });
+    next.entries = [...prefix("focus"), ...prefix("important"), ...remaining.values()];
+    if (mutation.currentThreadId) {
+      next.currentFocusThreadId = mutation.currentThreadId;
+      next.nowSelection = "automatic";
+    }
+    return repairCurrentFocus(next);
   }
 
   if (mutation.type === "move-before") {
@@ -300,7 +316,9 @@ export function buildSnapshot(
     sources,
     error,
   };
-  return { ...snapshot, product: productDeckProjection(snapshot) };
+  snapshot.product = productDeckProjection(snapshot);
+  snapshot.shortlist = rankThreads(snapshot).items.map(({ thread, reason }) => ({ threadId: thread.id, reason }));
+  return snapshot;
 }
 
 function normalizeLegacyThreadId(threadId: string): string {

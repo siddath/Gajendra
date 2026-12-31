@@ -9,7 +9,7 @@ covers the source-build setup and the everyday macOS workflow.
 
 - macOS 13.5 or later
 - Xcode or the Xcode Command Line Tools
-- Node.js 20 or later for the build
+- Node.js 22.x (22.12+), 24.x or 26+ for the source build
 - Codex, Claude Code, Cursor, or Grok Build installed or configured locally if you want that source
 
 ### 2. Build the app
@@ -36,6 +36,18 @@ setup without losing the choice; Gajendra will offer it again on the next launch
 
 Select **Done** when the source selection is right. Use **Settings → Manage AI tools…** later to
 toggle a source or rescan.
+
+## Organize work without dragging
+
+Open **What needs me next?** under NOW on the floating card or in the plugin. Each suggestion
+explains why it appeared. Open a title or select **Queue next**. The same action is in the
+Mac search and queue context menus. The current task stays selected. Opening a suggestion
+leaves pending reviews alone.
+
+With the plugin enabled, ask “What can I resume?” followed by “Queue the second one next.”
+For several chats, say “Make the first one NOW, put the second in Focus and the third in
+Important.” The assistant can do this without opening the card. Check that the assistant
+identified the correct chats, especially across providers. See [assistant setup](CODEX_EXTENSION.md#try-the-shortlist).
 
 ## Everyday workflow
 

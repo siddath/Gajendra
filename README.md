@@ -24,13 +24,19 @@ returns you to the owning tool when it is time to work.
 It does not replace those tools or copy their conversations. It adds a small, quiet attention layer
 above them.
 
-**[v0.4.0 source release and Codex plugin](https://github.com/siddath/Gajendra/releases/tag/v0.4.0)** · [Release notes](docs/releases/0.4.0.md) · [Product evals](docs/EVALS.md)
+**[Latest source release and Codex plugin](https://github.com/siddath/Gajendra/releases/latest)** · [0.5.0 changes](docs/releases/0.5.0.md) · [Product evals](docs/EVALS.md)
 
 ## Start here
 
+**Assistant controls in 0.5.0** · Ask “What needs me next?” for three threads with reasons,
+then “Queue the second one next in Focus.” The panel also offers **Queue next** beside a
+suggestion or in a chat’s Actions menu. [Try the panel or connect a local tool](docs/CODEX_EXTENSION.md#try-the-shortlist).
+For a group, try “Put the first two in Focus, the third in Important and keep NOW.”
+The Mac widget has the same shortlist. Use a 0.5.0 build for these controls.
+
 - <img src="docs/assets/icons/mac.svg" width="20" height="20" alt="Mac icon" />&nbsp;**On your Mac:** [build and open the app](#set-it-up-on-macos), then choose your local sources.
 - <img src="docs/assets/icons/plugin.svg" width="20" height="20" alt="Plugin icon" />&nbsp;**Inside Codex:** [install the plugin](#use-the-codex-extension) to use the same priorities in a panel. The native app is optional.
-- <img src="docs/assets/icons/book.svg" width="20" height="20" alt="Guide icon" />&nbsp;**Already using it?** Read the [daily user guide](docs/USER_GUIDE.md) or [what changed in 0.4.0](docs/releases/0.4.0.md).
+- <img src="docs/assets/icons/book.svg" width="20" height="20" alt="Guide icon" />&nbsp;**Already using it?** Read the [daily user guide](docs/USER_GUIDE.md) or [what changed in 0.5.0](docs/releases/0.5.0.md).
 
 The native app is built from source; the release includes a Codex plugin ZIP. Both keep Gajendra's
 state on your Mac. Your AI tools continue to own the conversations and transcripts.
@@ -137,7 +143,6 @@ priority actions; the source project still makes no signed/notarized binary clai
 ```sh
 git clone https://github.com/siddath/Gajendra.git gajendra
 cd gajendra
-git checkout v0.4.0
 npm ci
 npm run companion:build
 open build/Gajendra.app
@@ -267,7 +272,7 @@ captured in the [adversarial launch review](evidence/verification/2026-08-24-adv
 
 ## Release boundary
 
-The public **v0.4.0 source and Codex plugin ZIP** are available from the release page. The native
+Check [GitHub Releases](https://github.com/siddath/Gajendra/releases) for the published source and Codex plugin ZIP. The native
 macOS app is built from source; no notarized native installer is included. Source/browser checks,
 product evals, native builds and narrow CUA journeys have separate receipts. The current gauntlet
 is **partial**, with three native AX-driver gates not run. Developer ID signing, notarization,
@@ -290,11 +295,11 @@ Use [GitHub Discussions](https://github.com/siddath/Gajendra/discussions) for su
 [private security reporting](https://github.com/siddath/Gajendra/security/advisories/new) for
 vulnerabilities.
 
-## Updating to 0.4.0
+## Updating to 0.5.0
 
-The native app and Codex plugin now share prepared metadata and durable work state, with explicit
-Finish/Reopen, exact continuation links, review Retry/Undo and restrained pointer feedback.
-See [release changes and known limits](docs/releases/0.4.0.md),
+Update both the Mac utility and the plugin, then reload your MCP host. The existing store,
+priority order and review history carry forward. No new source is enabled by the upgrade.
+See [release changes and known limits](docs/releases/0.5.0.md),
 [Codex plugin setup](docs/CODEX_EXTENSION.md), [privacy information](PRIVACY.md), and
 [directory submission readiness](docs/CODEX_PLUGIN_PUBLICATION.md).
 

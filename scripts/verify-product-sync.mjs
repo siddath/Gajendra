@@ -21,12 +21,13 @@ const ids = {
   predecessor: "synthetic:predecessor",
   successor: "synthetic:successor",
   review: "synthetic:aged-review",
+  input: "synthetic:needs-input",
 };
 let client;
 let transport;
 
 async function cli(command, mutation) {
-  const args = command === "snapshot" ? ["--snapshot-json"] : ["--mutate-json"];
+  const args = [`--${command}-json`];
   const result = await runBounded(process.execPath, [serverPath, ...args], {
     env: processEnv,
     input: mutation === undefined ? undefined : `${JSON.stringify(mutation)}\n`,
@@ -74,6 +75,7 @@ async function run() {
     threads: [
       thread("predecessor", "Synthetic predecessor", "2026-10-01T12:00:00Z"),
       thread("successor", "Synthetic successor", "2026-10-02T12:00:00Z"),
+      thread("needs-input", "Synthetic sign-off", "2026-10-01T12:00:00Z", { attention: "needs-input" }),
       thread("aged-review", "Synthetic old review", agedAt, {
         review: {
           state: "ready",
@@ -158,6 +160,9 @@ async function run() {
   assertRevision(finished, 4, "finish mutation");
   assert.equal(finished.snapshot.current, null, "finishing NOW should clear NOW");
   assert.ok(productThread(finished.snapshot, ids.predecessor, "history"), "finished work should move to History");
+  const hiddenAnchor = await call("gajendra_place", { threadId: ids.review, level: "focus",
+    beforeThreadId: ids.predecessor, expectedRevision: 4, idempotencyKey: "hidden-anchor" });
+  assert.equal(hiddenAnchor.outcome, "rejected", "only an open chat can be a conversational placement target");
 
   const reopened = await cli("mutate", {
     protocolVersion: 1,
@@ -195,7 +200,53 @@ async function run() {
   assert.equal(snapshot.current?.id, ids.predecessor, "MCP must see the native unlink");
   assert.ok(productThread(snapshot, ids.review, "readyForReview"), "the aged review signal should still be available after workflow mutations");
 
-  console.log("PASS: MCP and native CLI share one revisioned store; stale writes preserve the winner; lifecycle, continuation, unlink, and aged-review flows are visible cross-client.");
+  await cli("mutate", { protocolVersion: 1, mutation: { type: "set-level", threadId: ids.successor, level: "focus" },
+    expectedRevision: 7, idempotencyKey: "native-next" });
+  const shortlist = await call("gajendra_rank");
+  assertRevision(shortlist, 8, "read-only shortlist");
+  assert.deepEqual(shortlist.items.map(item => item.threadId), [ids.input, ids.review, ids.predecessor]);
+  assert.equal(shortlist.items[1].reason, "Ready for review");
+  assert.deepEqual((await cli("snapshot")).shortlist, shortlist.items.map(({ threadId, reason }) => ({ threadId, reason })));
+  assert.deepEqual((await cli("rank", {})).items, shortlist.items, "JSON and MCP ranking should agree");
+  assert.equal((await cli("snapshot")).current?.id, ids.predecessor);
+  // “Queue the second one next.” Keep the ID from that answer even if newer activity changes the list.
+  const selected = shortlist.items[1].threadId;
+  const match = await call("gajendra_rank", { mode: "find", query: selected, refresh: true });
+  assert.equal(match.items[0].threadId, selected);
+  const focus = await call("gajendra_rank", { mode: "find", level: "focus", refresh: true });
+  assertRevision(focus, match.revision, "same placement revision");
+  const placement = { threadId: selected, level: "focus", beforeThreadId: focus.items.find(item => !item.isCurrent).threadId,
+    expectedRevision: focus.revision, idempotencyKey: "queue-second-result" };
+  const placed = await call("gajendra_place", placement);
+  assert.equal(placed.outcome, "applied");
+  assert.equal(placed.currentThreadId, ids.predecessor);
+  assert.equal(placed.position, 2);
+  assert.equal(placed.nextThreadId, ids.successor);
+  assert.equal((await call("gajendra_place", placement)).outcome, "replayed");
+  assert.equal((await call("gajendra_place", { ...placement, beforeThreadId: null, idempotencyKey: "stale-place" })).outcome, "conflict");
+  nativeSnapshot = await cli("snapshot");
+  assertRevision(nativeSnapshot, 9, "placement applied once");
+  assert.equal(nativeSnapshot.current?.id, ids.predecessor);
+  assert.deepEqual(nativeSnapshot.focus.map(thread => thread.id), [ids.predecessor, ids.review, ids.successor]);
+  assert.ok(productThread(nativeSnapshot, ids.review, "readyForReview"), "ranking must never acknowledge a response");
+
+  const group = { focus: [ids.successor, ids.input], important: [ids.predecessor],
+    currentThreadId: ids.successor, expectedRevision: 9, idempotencyKey: "group-placement" };
+  const invalid = await call("gajendra_organize", { ...group, important: [ids.predecessor, "codex:unavailable"] });
+  assert.equal(invalid.outcome, "rejected");
+  assertRevision(invalid, 9, "invalid group did not partially apply");
+  const organized = await call("gajendra_organize", group);
+  assert.equal(organized.outcome, "applied");
+  assert.deepEqual(organized.focus, group.focus);
+  assert.deepEqual(organized.important, group.important);
+  assert.equal((await call("gajendra_organize", group)).outcome, "replayed");
+  assert.equal((await call("gajendra_organize", { ...group, idempotencyKey: "changed" })).outcome, "conflict");
+  nativeSnapshot = await cli("snapshot");
+  assertRevision(nativeSnapshot, 10, "one group write");
+  assert.equal(nativeSnapshot.current?.id, ids.successor);
+  assert.deepEqual(nativeSnapshot.focus.map(thread => thread.id), [...group.focus, ids.review]);
+  assert.ok(productThread(nativeSnapshot, ids.review, "readyForReview"));
+  console.log("PASS: MCP and CLI agree on ranking, group and single placement, stale writes, lifecycle, continuation, unlink and aged review.");
 }
 
 function runBounded(command, args, { env, input }) {

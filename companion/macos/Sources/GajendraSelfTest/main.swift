@@ -424,6 +424,15 @@ enum GajendraSelfTest {
             sources: snapshot.sources,
             error: nil
         )
+        let queuedNext = GajendraQueueMovePlanner.plan(intent: .queueNext(threadId: queueImportantA.id), snapshot: queueSnapshot)
+        try require(queuedNext?.forward == .moveBefore(threadId: queueImportantA.id, level: .focus,
+            beforeThreadId: queueFocusA.id, context: nil, currentThreadId: queueNow.id)
+            && queuedNext?.inverse == .moveBefore(threadId: queueImportantA.id, level: .important,
+            beforeThreadId: queueImportantB.id, context: nil, currentThreadId: queueNow.id),
+            "Queue next must preserve NOW and restore the original Important order on undo")
+        try require(GajendraQueueMovePlanner.plan(intent: .queueNext(threadId: queueFocusA.id), snapshot: queueSnapshot) == nil
+            && GajendraQueueMovePlanner.plan(intent: .queueNext(threadId: queueNow.id), snapshot: queueSnapshot) == nil,
+            "Queue next must ignore the current and already next threads")
         guard let upwardPlan = GajendraQueueMovePlanner.plan(
             threadId: queueFocusC.id,
             to: .focus,

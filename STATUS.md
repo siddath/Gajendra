@@ -6,6 +6,15 @@
 
 **Reconciled:** 2026-10-05 (local 0.4.0 implementation accepted; installed parity verified; owner confirmed live navigation)
 
+## 0.5.0 assistant controls
+
+The Mac card and plugin share a read-only shortlist. Assistants can place one exact chat
+or organize a group at one revision. See [release notes](docs/releases/0.5.0.md),
+[the MCP guide](docs/CODEX_EXTENSION.md#try-the-shortlist) and [product evaluations](docs/EVALS.md).
+The server still uses the existing local store. No source or lifecycle hook is enabled by updating.
+Check [GitHub Releases](https://github.com/siddath/Gajendra/releases) for public packages.
+This source tree makes no native installer or official directory claim.
+
 ## Launcher and priority source acceptance — 2026-11-02
 
 PR #55 keeps the launcher's backing in the native hit region and holds the edit

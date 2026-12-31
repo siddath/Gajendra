@@ -177,6 +177,8 @@ export type DeckSnapshot = {
   activityRevision?: string;
   catalogRevision?: number;
   product?: ProductSnapshot;
+  /** Derived from live metadata only. Never written to the priority store. */
+  shortlist?: { threadId: string; reason: string }[];
   generatedAt: string;
   /** Present only for an explicitly stale launch projection; priorities are still read fresh. */
   cachedAt?: string;
@@ -206,6 +208,7 @@ export type CodexThread = {
 };
 
 export type DeckMutation =
+  | { type: "organize"; focus: string[]; important: string[]; currentThreadId: string | null }
   | { type: "set-work-completed"; threadId: string; completed: boolean; currentThreadId?: string | null }
   | { type: "link-continuation"; threadId: string; currentThreadId: string | null }
   | { type: "set-level"; threadId: string; level: PriorityLevel | null }
@@ -217,6 +220,8 @@ export type DeckMutation =
     level: PriorityLevel | null;
     /** Omit or use null to append. A non-null target must be in the requested lane. */
     beforeThreadId?: string | null;
+    /** Conversational placement uses visible siblings. Native Undo can restore a hidden sibling. */
+    requireOpenTarget?: true;
     /** Omit to retain an existing context; null explicitly clears it. */
     context?: ThreadContext | null;
     /** Omit to retain current status; use true/false for an exact undo restoration. */

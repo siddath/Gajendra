@@ -410,7 +410,13 @@ public struct GajendraReviewReceipt: Hashable, Sendable {
     }
 }
 
+public struct RankedChat: Codable, Equatable, Sendable {
+    public let threadId: String
+    public let reason: String
+}
+
 public struct DeckSnapshot: Codable, Equatable, Sendable {
+    public let shortlist: [RankedChat]?
     public let revision: Int
     public let generatedAt: String
     public let cachedAt: String?
@@ -450,6 +456,7 @@ public struct DeckSnapshot: Codable, Equatable, Sendable {
         activityRevision: String? = nil,
         catalogRevision: Int? = nil,
         product: ProductSections? = nil,
+        shortlist: [RankedChat]? = nil,
         current: DeckThread?,
         focus: [DeckThread],
         important: [DeckThread],
@@ -468,6 +475,7 @@ public struct DeckSnapshot: Codable, Equatable, Sendable {
         self.activityRevision = activityRevision
         self.catalogRevision = catalogRevision
         self.product = product
+        self.shortlist = shortlist
         let currentId = current?.id
         self.current = current?.settingCurrent(true)
         self.focus = focus.map { $0.settingCurrent($0.id == currentId) }
@@ -484,7 +492,7 @@ public struct DeckSnapshot: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case revision, generatedAt, current, focus, important, available, collapsed, focusGuide, focusOverGuide
-        case staleEntryCount, source, sources, error, cachedAt, activityRevision, catalogRevision, product
+        case staleEntryCount, source, sources, error, cachedAt, activityRevision, catalogRevision, product, shortlist
     }
 
     public init(from decoder: Decoder) throws {
@@ -496,6 +504,7 @@ public struct DeckSnapshot: Codable, Equatable, Sendable {
             activityRevision: try container.decodeIfPresent(String.self, forKey: .activityRevision),
             catalogRevision: try container.decodeIfPresent(Int.self, forKey: .catalogRevision),
             product: try container.decodeIfPresent(ProductSections.self, forKey: .product),
+            shortlist: try container.decodeIfPresent([RankedChat].self, forKey: .shortlist),
             current: try container.decodeIfPresent(DeckThread.self, forKey: .current),
             focus: try container.decode([DeckThread].self, forKey: .focus),
             important: try container.decode([DeckThread].self, forKey: .important),
@@ -565,6 +574,9 @@ public struct DeckSnapshot: Codable, Equatable, Sendable {
         return DeckSnapshot(
             revision: revision, generatedAt: generatedAt, cachedAt: cachedAt, activityRevision: activityRevision, catalogRevision: catalogRevision,
             product: ProductSections(readyForReview: ready, needsInput: input, running: running, continue: priorities, history: history),
+            shortlist: shortlist?.filter { item in
+                item.reason != "Ready for review" || ready.contains { $0.id == item.threadId }
+            },
             current: current.map(transform), focus: focus.map(transform), important: important.map(transform),
             available: available.map(transform), collapsed: collapsed, focusGuide: focusGuide,
             focusOverGuide: focusOverGuide, staleEntryCount: staleEntryCount,
@@ -928,12 +940,18 @@ public struct GajendraQueueMovePlan: Equatable, Sendable {
 /// context, or NOW decisions from the original click.
 public enum GajendraQueueIntent: Equatable, Sendable {
     case makeNow(threadId: String)
+    case queueNext(threadId: String)
     case move(threadId: String, level: PriorityLevel?, beforeThreadId: String?)
 }
 
 public enum GajendraQueueMovePlanner {
     public static func plan(intent: GajendraQueueIntent, snapshot: DeckSnapshot) -> GajendraQueueMovePlan? {
         switch intent {
+        case let .queueNext(threadId):
+            guard let thread = snapshot.allThreads.first(where: { $0.id == threadId }),
+                  !thread.isCurrent, thread.workState == "open", thread.currentThreadId == threadId else { return nil }
+            let anchor = snapshot.focus.first { !$0.isCurrent && $0.workState == "open" && $0.currentThreadId == $0.id }
+            return plan(threadId: threadId, to: .focus, before: anchor?.id, snapshot: snapshot)
         case let .makeNow(threadId):
             return planMakeNow(threadId: threadId, snapshot: snapshot)
         case let .move(threadId, level, beforeThreadId):

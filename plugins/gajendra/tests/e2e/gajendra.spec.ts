@@ -679,6 +679,37 @@ test("includes prioritized and unprioritized active work while retaining priorit
   await expect(page.locator("#focus-list")).toContainText("Investigate the CI performance regression");
 });
 
+test("opens a ranked review and queues it next without dragging, replacing NOW or acknowledging it", async ({ page }) => {
+  const toggle = page.getByRole("button", { name: "What needs me next?" });
+  const originalQueue = await page.locator("#review-list").elementHandle();
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toBeFocused();
+  const rows = page.locator(".shortlist-row");
+  await expect(rows).toHaveCount(3);
+  await expect(page.locator("#review-list")).toBeHidden();
+  expect(await originalQueue?.evaluate(el => el.isConnected)).toBe(true);
+  const top = rows.first();
+  await expect(top).toContainText("Review the provider boundary patch");
+  await expect(top).toContainText("Ready for review");
+  await top.getByRole("link").click();
+  await expect(page.locator("#app")).toHaveAttribute("data-last-opened-thread", "https://example.invalid/reviews/focus-review");
+  const other = page.locator('.shortlist-row[data-thread-id="review-agent:important-review"]');
+  await other.getByRole("button", { name: "Queue next" }).press("Enter");
+  await expect(other).toContainText("Next in Focus");
+  await expect(other.getByRole("link")).toBeFocused();
+  const audit = await new AxeBuilder({ page }).include(".shortlist").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(audit.violations.filter(issue => ["critical", "serious"].includes(issue.impact ?? ""))).toEqual([]);
+  await expect(page.locator("#focus-list .thread-row").nth(1)).toHaveAttribute("data-thread-id", "review-agent:important-review");
+  await expect(page.locator(".now-card")).toContainText("Ship the Gajendra source release");
+  await expect(page.locator("#review-list .review-row")).toHaveCount(3);
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(await page.locator(".shortlist").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.locator("[data-review-toggle]").click();
+  await expect(page.locator("#shortlist-items")).toBeHidden();
+  await expect(page.locator("#review-list")).toBeVisible();
+});
+
 test("discloses provider-confirmed review work with Running precedence and exact destinations", async ({ page }) => {
   const review = page.locator(".review-section");
   const toggle = review.locator("[data-review-toggle]");

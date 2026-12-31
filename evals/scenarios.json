@@ -29,7 +29,7 @@
     {
       "id": "cross-client",
       "intent": "Use the native widget and Codex plugin interchangeably.",
-      "acceptance": "The compiled native CLI and MCP tools see shared revisions, preserve concurrent winners, and agree on Finish/Reopen/continuation/history."
+      "acceptance": "The compiled CLI and MCP tools agree on ranked suggestions without changing priorities, place one exact chat with replay and conflict protection, and share Finish/Reopen/continuation/history."
     },
     {
       "id": "hook-shared-scope",

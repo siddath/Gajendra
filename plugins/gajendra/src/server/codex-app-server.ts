@@ -303,7 +303,7 @@ export class CodexAppServerClient {
     child.once("close", () => this.handleAppServerClose(lifecycle));
     this.attachStdoutFraming(child);
 
-    const clientInfo = { name: "gajendra", title: "Gajendra", version: "0.4.0" };
+    const clientInfo = { name: "gajendra", title: "Gajendra", version: "0.5.0" };
     try {
       await this.request("initialize", {
         clientInfo,

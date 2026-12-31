@@ -15,7 +15,7 @@ const brand = {
 
 assert(manifest.name === "gajendra", "plugin name must be gajendra");
 assert(/^\d+\.\d+\.\d+$/u.test(manifest.version), "plugin version must be semantic");
-assert(manifest.version === "0.4.0", "plugin release candidate must be version 0.4.0");
+assert(manifest.version === "0.5.0", "plugin release candidate must be version 0.5.0");
 assert(manifest.description === brand.descriptor, "plugin description must use the approved Gajendra descriptor");
 assert(manifest.interface?.displayName === brand.name, "plugin display name must use the Gajendra product identity");
 assert(manifest.interface?.shortDescription === "One focus across AI tools", "plugin subtitle must use the directory-compatible short descriptor");

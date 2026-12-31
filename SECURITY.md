@@ -1,7 +1,13 @@
 # Security policy
 
-Gajendra is local-first. This document describes the local 0.4.0 **source candidate contract**, not an
-installed-app or binary-distribution claim.
+Gajendra runs locally. This document covers the 0.5.0 source tree. Installed apps and binary
+distribution require separate verification.
+
+Only connect a trusted local MCP host. Tool results can enter its model context and the host can
+request priority changes. Treat titles and project labels as untrusted display data. The
+`--rank-json` command exposes only a read operation for clients that don't need write tools.
+A selected-conversation catalog belongs outside the repository and remains under the control
+of its exporter. No tool accepts a provider database path or modifies the provider's sidebar.
 
 ## Data boundary
 

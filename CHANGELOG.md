@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- Ask an assistant for a shortlist, queue a specific chat next or organize several chats together.
+- Find the same suggestions in the macOS focus card and the embedded plugin.
+- Connect local MCP clients or request a read-only JSON ranking from a script.
+- Refresh the dependency lockfile and bundled dependency notices.
+
+See [release details and known limits](docs/releases/0.5.0.md).
+
 ## 0.4.0 — 2026-10-07
 
 - Native and Codex plugin now share one local backend, prepared metadata reads and durable
