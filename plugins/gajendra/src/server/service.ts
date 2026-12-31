@@ -206,7 +206,7 @@ export class GajendraService {
       let collection: SourceCollection;
       let cachedAt: string | undefined;
       try {
-        const local = this.catalog && request.mutation.type !== "set-review-acknowledged"
+        const local = this.catalog && request.mutation.type !== "organize" && request.mutation.type !== "set-review-acknowledged"
           && request.mutation.type !== "set-source-enabled";
         const prepared = local ? await this.catalog?.peek(stateForSources.sourcePreferences) : undefined;
         const failures = new Set(prepared?.sources.filter(source => source.enabled && source.state === "error").map(source => source.id));
@@ -431,6 +431,20 @@ function validateMutation(
   }
 
   const knownThreadIds = new Set(collection.threads.map((thread) => thread.id));
+  if (mutation.type === "organize") {
+    const ids = [...mutation.focus, ...mutation.important];
+    if (!ids.length || ids.length > MAX_WORKFLOW_RECORDS || new Set(ids).size !== ids.length) return "invalid-target";
+    if (mutation.currentThreadId !== null && mutation.focus[0] !== mutation.currentThreadId) return "invalid-target";
+    if (!mutation.currentThreadId && store.currentFocusThreadId && mutation.important.includes(store.currentFocusThreadId)) {
+      return "invalid-target";
+    }
+    const ready = new Set(collection.sources.filter(s => s.enabled && s.state === "ready").map(s => s.id));
+    const live = new Set(collection.threads.filter(t => ready.has(t.sourceId) && t.status !== "cached").map(t => t.id));
+    const closed = new Set([...(store.completedThreadIds ?? []), ...(store.continuations ?? []).map(link => link.predecessorThreadId)]);
+    if (ids.some(id => !isCanonicalWorkflowId(id) || !live.has(id))) return "unknown-thread";
+    if (ids.some(id => closed.has(id))) return "work-completed";
+    return null;
+  }
   if (!knownThreadIds.has(mutation.threadId)) return "unknown-thread";
   if (mutation.type === "set-work-completed" || mutation.type === "link-continuation") {
     const thread = collection.threads.find(candidate => candidate.id === mutation.threadId)!;
@@ -502,6 +516,7 @@ function validateMutation(
     if (mutation.beforeThreadId === mutation.threadId || !knownThreadIds.has(mutation.beforeThreadId)) return "invalid-target";
     const before = store.entries.find((entry) => entry.threadId === mutation.beforeThreadId);
     if (before?.level !== mutation.level) return "invalid-target";
+    if (mutation.requireOpenTarget && store.completedThreadIds?.includes(mutation.beforeThreadId)) return "invalid-target";
   }
   return validatePostMoveCurrent(store, mutation, knownThreadIds);
 }

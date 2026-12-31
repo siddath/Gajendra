@@ -12,7 +12,7 @@ const transport = new StdioClientTransport({
   args: [serverPath, "--stdio"],
   env: { ...process.env, GAJENDRA_DATA_DIR: dataDirectory },
 });
-const client = new Client({ name: "gajendra-live-probe", version: "0.4.0" });
+const client = new Client({ name: "gajendra-live-probe", version: "0.5.0" });
 
 try {
   await client.connect(transport);

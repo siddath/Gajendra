@@ -26,7 +26,8 @@ describe("Gajendra MCP contract", () => {
     expect(open?._meta?.ui).toEqual({ resourceUri: RESOURCE_URI, visibility: ["app", "model"] });
     expect(open?._meta?.["openai/ui"]).toEqual({ entrypoints: [{ type: "global" }, { type: "thread" }] });
     expect(tools.tools.filter((tool) => tool._meta?.["openai/ui"])).toHaveLength(1);
-    expect(tools.tools).toHaveLength(12);
+    expect(tools.tools).toHaveLength(15);
+    expect(tools.tools.find(tool => tool.name === "gajendra_rank")?.annotations?.readOnlyHint).toBe(true);
     expect(tools.tools.find((tool) => tool.name === "gajendra_move")?.annotations?.idempotentHint).toBe(false);
 
     const resource = await client.readResource({ uri: RESOURCE_URI });
@@ -45,7 +46,7 @@ describe("Gajendra MCP contract", () => {
     expect(tools.tools.filter((tool) =>
       (tool._meta?.ui as { visibility?: string[] })?.visibility?.includes("model"),
     ).map((tool) => tool.name).sort()).toEqual([
-      "gajendra_link_continuation", "gajendra_open", "gajendra_set_current", "gajendra_set_level", "gajendra_set_review_acknowledged", "gajendra_set_work_completed",
+      "gajendra_link_continuation", "gajendra_open", "gajendra_organize", "gajendra_place", "gajendra_rank", "gajendra_set_current", "gajendra_set_level", "gajendra_set_review_acknowledged", "gajendra_set_work_completed",
     ]);
 
 
@@ -54,6 +55,47 @@ describe("Gajendra MCP contract", () => {
     expect(result.content).toEqual(
       expect.arrayContaining([expect.objectContaining({ type: "text", text: expect.stringContaining("focus threads") })]),
     );
+  });
+
+  it("ranks without opening the panel, leaking destinations or sending a mutation", async () => {
+    const mutations: DeckMutationRequest[] = [];
+    let scans = 0;
+    const prepared = structuredClone(fixtureSnapshot);
+    const { client } = await connect(mutations, {
+      snapshot: async () => { scans++; return structuredClone(fixtureSnapshot); },
+      cachedSnapshot: async () => prepared,
+    });
+    const ranked = await client.callTool({ name: "gajendra_rank", arguments: { mode: "review", limit: 1 } });
+    expect(ranked.structuredContent).toMatchObject({ total: 3, partial: false, items: [
+      { threadId: "review-agent:focus-review", level: "focus", reason: "Ready for review" },
+    ] });
+    expect(ranked.content).toEqual([{ type: "text", text: JSON.stringify(ranked.structuredContent) }]);
+    expect(JSON.stringify(ranked)).not.toMatch(/example\.invalid|resumeCommand|deepLink|providerStatus|identity|Ship the Gajendra/u);
+    expect(scans).toBe(0);
+    prepared.cachedAt = "2026-10-03T00:00:00.000Z";
+    const fresh = await client.callTool({ name: "gajendra_rank", arguments: { mode: "find", query: "CODEX:available-1" } });
+    expect(fresh.structuredContent).toMatchObject({ total: 1, items: [{ threadId: "codex:available-1" }] });
+    expect(scans).toBe(1);
+    delete prepared.cachedAt;
+    await client.callTool({ name: "gajendra_rank", arguments: { refresh: true } });
+    expect(scans).toBe(2);
+    for (const args of [{ limit: 0 }, { limit: 21 }, { query: " " }, { mode: "finish" }, { level: "urgent" }]) {
+      expect((await client.callTool({ name: "gajendra_rank", arguments: args })).isError).toBe(true);
+    }
+    expect(mutations).toEqual([]);
+  });
+
+  it("requires explicit placement, revision and retry identity without exposing Undo options", async () => {
+    const mutations: DeckMutationRequest[] = [];
+    const { client } = await connect(mutations);
+    const args = { threadId: "claude:task", beforeThreadId: null, level: "important", expectedRevision: 1, idempotencyKey: "place" };
+    for (const invalid of [{ ...args, beforeThreadId: undefined }, { ...args, expectedRevision: undefined },
+      { ...args, idempotencyKey: "" }, { ...args, threadId: "title" }, { ...args, currentThreadId: "codex:other" }]) {
+      expect((await client.callTool({ name: "gajendra_place", arguments: invalid })).isError).toBe(true);
+    }
+    await client.callTool({ name: "gajendra_place", arguments: args });
+    expect(mutations).toEqual([{ protocolVersion: 1, expectedRevision: 1, idempotencyKey: "place",
+      mutation: { type: "move-before", threadId: "claude:task", beforeThreadId: null, level: "important", requireOpenTarget: true } }]);
   });
 
   it("uses cached launch metadata, explicit live refresh and scan-free revision invalidation", async () => {

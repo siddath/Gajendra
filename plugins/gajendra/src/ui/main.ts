@@ -13,6 +13,7 @@ import {
   type PriorityLevel,
   type ThreadContext,
 } from "../shared/contracts.js";
+import { isOpenChat, rankThreads } from "../shared/ranking.js";
 import { fixtureSnapshot } from "./fixtures.js";
 import { createDeckMotion, type DeckLayoutState, type RenderReason } from "./motion.js";
 import { ReviewAcknowledgements, preserveNewerReviewEvidence, type ReviewAcknowledgement } from "./review-acknowledgements.js";
@@ -72,6 +73,7 @@ let connected = false;
 let busy = false;
 let runningExpanded = true;
 let reviewExpanded = true;
+let shortlistExpanded = false;
 let draggedThreadId: string | null = null;
 const fixtureNow = new Date("2026-08-11T15:00:00.000Z").valueOf();
 
@@ -99,7 +101,7 @@ async function start(): Promise<void> {
   if (busy) return;
   busy = true;
   connected = false;
-  app = hostTestHooks()?.createApp?.() ?? new App({ name: "Gajendra", version: "0.4.0" });
+  app = hostTestHooks()?.createApp?.() ?? new App({ name: "Gajendra", version: "0.5.0" });
   const connectingApp = app;
   app.addEventListener("hostcontextchanged", (context) => {
     if (app === connectingApp) acceptHostAppearance(context);
@@ -175,6 +177,7 @@ function render(reason: RenderReason = "external", layoutState: DeckLayoutState 
   const focusAction = previousFocus?.dataset.action;
   const focusThreadId = previousFocus?.dataset.threadId;
   const focusReviewToggle = previousFocus?.hasAttribute("data-review-toggle");
+  const shortlistFocus = previousFocus?.closest<HTMLElement>(".shortlist-row")?.dataset.threadId;
   const searchWasFocused = previousSearch === document.activeElement;
   const searchSelection = [previousSearch?.selectionStart ?? 0, previousSearch?.selectionEnd ?? 0] as const;
   const focusedSource = (document.activeElement as HTMLElement | null)?.matches("button[data-action=source-toggle]")
@@ -217,6 +220,7 @@ function render(reason: RenderReason = "external", layoutState: DeckLayoutState 
       ${undoAction ? `<div class="action-receipt" role="status"><span>${escapeHtml(undoAction.label)}</span><button type="button" class="text-action" data-action="undo-work">Undo</button></div>` : ""}
       ${snapshot.staleEntryCount > 0 ? `<p class="source-notice" role="status">${snapshot.staleEntryCount} saved ${snapshot.staleEntryCount === 1 ? "priority is" : "priorities are"} outside the available source results. Your saved choices have not been removed.</p>` : ""}
       ${currentPanel(snapshot.current)}
+      ${shortlist(snapshot)}
       ${reviewSection(reviewReady)}
       ${product?.needsInput.length ? needsInputSection(product.needsInput) : ""}
       ${runningSection(running)}
@@ -253,6 +257,12 @@ function render(reason: RenderReason = "external", layoutState: DeckLayoutState 
     search?.setSelectionRange(...searchSelection);
   } else if (focusedSource) {
     root.querySelector<HTMLButtonElement>(`button[data-action=source-toggle][data-source-id="${CSS.escape(focusedSource)}"]`)?.focus({ preventScroll: true });
+  } else if (shortlistFocus) {
+    const row = root.querySelector<HTMLElement>(`.shortlist-row[data-thread-id="${CSS.escape(shortlistFocus)}"]`);
+    const action = focusAction ? row?.querySelector<HTMLButtonElement>("button") : null;
+    (action ?? row?.querySelector("a") ?? root.querySelector<HTMLButtonElement>("[data-action=shortlist]"))?.focus({ preventScroll: true });
+  } else if (focusAction === "queue-next" && focusThreadId) {
+    root.querySelector<HTMLElement>(`[data-thread-id="${CSS.escape(focusThreadId)}"] .row-menu[open] > summary`)?.focus({ preventScroll: true });
   } else if (focusAction) {
     root.querySelector<HTMLButtonElement>(`button[data-action="${CSS.escape(focusAction)}"]${focusThreadId ? `[data-thread-id="${CSS.escape(focusThreadId)}"]` : ""}`)?.focus({ preventScroll: true });
   } else if (focusReviewToggle) {
@@ -262,7 +272,7 @@ function render(reason: RenderReason = "external", layoutState: DeckLayoutState 
   if (reviewAcknowledgements.pending) {
     // Keep review, navigation, disclosure and Refresh usable while serializing store writes.
     root.querySelectorAll<HTMLButtonElement>("button[data-collapse], button[data-action]").forEach(button => {
-      if (button.hasAttribute("data-collapse") || /^(undo-work|source-toggle|current|move-|level-|finish-work|reopen-work|confirm-link|unlink-next)/u.test(button.dataset.action ?? "")) button.disabled = true;
+      if (button.hasAttribute("data-collapse") || /^(undo-work|source-toggle|current|queue-next|move-|level-|finish-work|reopen-work|confirm-link|unlink-next)/u.test(button.dataset.action ?? "")) button.disabled = true;
     });
     root.querySelectorAll<HTMLSelectElement>("select[data-context-thread-id]").forEach(select => { select.disabled = true; });
   }
@@ -286,6 +296,41 @@ function currentPanel(current: DeckThread | null): string {
         ${workActions(current)}
       </div>
     </div>
+  </section>`;
+}
+
+function nextInFocus(deck: DeckSnapshot): DeckThread | undefined {
+  return deck.focus.find(thread => !thread.isCurrent && isOpenChat(thread));
+}
+
+function shortlist(deck: DeckSnapshot): string {
+  let contents: string;
+  if (syncFailed || reviewAcknowledgements.pending) {
+    contents = `<li class="empty-row">${syncFailed ? "Refresh to check live activity." : "Saving your review…"}</li>`;
+  } else {
+    const { items } = rankThreads(deck);
+    contents = items.map(({ thread, review, reason, updatedAt }, index) => {
+      const open = review ? openReviewAttributes(thread) : openThreadAttributes(thread);
+      const placement = (review || thread.attention) && thread.level ? (thread.level === "focus" ? "Focus" : "Important") : "";
+      const details = [reason, placement, thread.project, thread.sourceName, relativeDate(updatedAt).replace(/^Updated /u, "")]
+        .filter(Boolean).map(escapeHtml).join(" · ");
+      const action = thread.isCurrent ? '<span class="now-pill">NOW</span>'
+        : !deck.current ? actionButton("Make Now", "current", thread.id)
+        : queueNextAction(thread);
+      return `<li class="available-row shortlist-row" data-thread-id="${escapeAttribute(thread.id)}">
+        <span class="shortlist-index" aria-hidden="true">${index + 1}</span>
+        <div><a class="record-title" title="${escapeAttribute(thread.title)}" ${open}>${recordTitle(thread.title)}</a>
+        <p class="thread-meta">${details}</p></div>
+        ${action}
+      </li>`;
+    }).join("") || `<li class="empty-row">${deck.cachedAt || deck.error ? "Refresh to check live activity." : "No open priorities or requests waiting for you."}</li>`;
+  }
+  return `<section class="shortlist" aria-labelledby="shortlist-heading">
+    <button type="button" class="section-toggle" data-action="shortlist" aria-expanded="${shortlistExpanded}" aria-controls="shortlist-items">
+      <span class="running-title" id="shortlist-heading">What needs me next?</span>
+      <span class="chevron" aria-hidden="true">${chevronIcon()}</span>
+    </button>
+    <ol class="thread-list" id="shortlist-items" ${shortlistExpanded ? "" : "hidden"}>${contents}</ol>
   </section>`;
 }
 
@@ -340,6 +385,7 @@ function threadRow(thread: DeckThread, index: number, count: number): string {
     <div class="row-actions" aria-label="Actions for ${escapeAttribute(thread.title)}">
       <details class="row-menu"><summary>Actions<span class="visually-hidden"> for ${escapeHtml(thread.title)}</span></summary><div class="row-menu-actions">
       ${contextSelector(thread)}
+      ${queueNextAction(thread)}
       ${thread.level === "focus" && !thread.isCurrent ? actionButton("Make Now", "current", thread.id) : ""}
       ${moveButtons(thread.id, index, count)}
       ${thread.isCurrent ? "" : thread.level === "focus" ? actionButton("Important", "level-important", thread.id) : actionButton("Focus", "level-focus", thread.id)}
@@ -370,12 +416,14 @@ function runningRow(thread: DeckThread): string {
 }
 
 function reviewSection(threads: DeckThread[]): string {
+  // The shortlist is a compact alternative to the full queue. Preserve the previous disclosure.
+  const expanded = reviewExpanded && !shortlistExpanded;
   return `<section class="review-section deck-section" aria-labelledby="review-heading">
-    <button class="running-heading review-heading" type="button" data-heading-hover="review" data-review-toggle aria-expanded="${String(reviewExpanded)}" aria-controls="review-list">
+    <button class="running-heading review-heading" type="button" data-heading-hover="review" data-review-toggle aria-expanded="${String(expanded)}" aria-controls="review-list">
       <span><span class="running-title review-title">${headingIcon("review")}<span id="review-heading">Ready for Review</span><span class="section-count">${threads.length}</span></span></span>
       ${threads.length ? `<span class="review-chevron chevron" aria-hidden="true">${chevronIcon()}</span>` : ""}
     </button>
-    <ul class="running-list review-list thread-list" id="review-list" ${reviewExpanded ? "" : "hidden"}>
+    <ul class="running-list review-list thread-list" id="review-list" ${expanded ? "" : "hidden"}>
       ${threads.length ? threads.map(reviewRow).join("") : `<li class="empty-row">${snapshot?.cachedAt ? "Checking for results. Your saved work is available below." : "No results waiting for review."}</li>`}
     </ul>
   </section>`;
@@ -513,9 +561,16 @@ function continuationPicker(): string {
   </section>`;
 }
 
+function queueNextAction(thread: DeckThread): string {
+  if (!snapshot?.current || thread.isCurrent) return "";
+  return nextInFocus(snapshot)?.id === thread.id
+    ? '<span class="now-pill">Next in Focus</span>' : actionButton("Queue next", "queue-next", thread.id);
+}
+
 function threadActions(thread: DeckThread): string {
   return `<details class="row-menu"><summary>Actions<span class="visually-hidden"> for ${escapeHtml(thread.title)}</span></summary><div class="row-menu-actions">${thread.isCurrent || thread.workState === "completed" || (thread.currentThreadId ?? thread.id) !== thread.id ? "" : [
     actionButton("Make Now", "current", thread.id),
+    queueNextAction(thread),
     thread.level === "important" ? "" : actionButton("Important", "level-important", thread.id),
     thread.level === "focus" ? "" : actionButton("Focus", "level-focus", thread.id, true),
     thread.level ? actionButton("Remove", "level-none", thread.id) : "",
@@ -653,6 +708,14 @@ function visualPreferenceControls(): string {
   </div>`;
 }
 
+function updateReviewDisclosure(): void {
+  const expanded = reviewExpanded && !shortlistExpanded;
+  root.querySelector("[data-review-toggle]")?.setAttribute("aria-expanded", String(expanded));
+  root.querySelector("[data-action=shortlist]")?.setAttribute("aria-expanded", String(shortlistExpanded));
+  root.querySelector("#review-list")?.toggleAttribute("hidden", !expanded);
+  root.querySelector("#shortlist-items")?.toggleAttribute("hidden", !shortlistExpanded);
+}
+
 function bindInteractions(): void {
   root.querySelector<HTMLInputElement>("#continuation-search")?.addEventListener("input", (event) => {
     const query = (event.currentTarget as HTMLInputElement).value.trim().toLowerCase();
@@ -692,9 +755,8 @@ function bindInteractions(): void {
   root.querySelector<HTMLButtonElement>("button[data-review-toggle]")?.addEventListener("click", (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     reviewExpanded = button.getAttribute("aria-expanded") !== "true";
-    button.setAttribute("aria-expanded", String(reviewExpanded));
-    const list = root.querySelector<HTMLElement>("#review-list");
-    if (list) list.hidden = !reviewExpanded;
+    shortlistExpanded = false;
+    updateReviewDisclosure();
   });
 
   const search = root.querySelector<HTMLInputElement>("#task-search");
@@ -786,7 +848,7 @@ function bindDragAndDrop(): void {
       const targetRow = (event.target as HTMLElement).closest<HTMLElement>(".thread-row");
       const beforeId = targetRow?.dataset.threadId;
       clearDragState();
-      if (threadId && level) void moveDroppedThread(threadId, level, beforeId);
+      if (threadId && level) void placeThread(threadId, level, beforeId);
     });
   });
 }
@@ -802,7 +864,7 @@ function clearDragState(): void {
   });
 }
 
-async function moveDroppedThread(threadId: string, level: PriorityLevel, beforeId?: string): Promise<void> {
+async function placeThread(threadId: string, level: PriorityLevel, beforeId?: string): Promise<void> {
   if (!snapshot || busy || !allDeckThreads(snapshot).some((candidate) => candidate.id === threadId)) return;
   if (snapshot.current?.id === threadId && level !== "focus") return;
   if (beforeId === threadId) return;
@@ -836,6 +898,11 @@ async function handleCollapse(button: HTMLButtonElement): Promise<void> {
 async function handleAction(button: HTMLButtonElement): Promise<void> {
   const action = button.dataset.action;
   const threadId = button.dataset.threadId;
+  if (action === "shortlist") {
+    shortlistExpanded = !shortlistExpanded;
+    updateReviewDisclosure();
+    return;
+  }
   if (action?.startsWith("history-")) {
     const filter = action.slice(8);
     if (filter === "all" || filter === "reviewed" || filter === "finished") historyFilter = filter;
@@ -927,6 +994,16 @@ async function handleAction(button: HTMLButtonElement): Promise<void> {
     const thread = snapshot && reviewAcknowledgements.ready(snapshot).find(candidate => candidate.id === threadId
       && candidate.review?.identity === reviewIdentity && candidate.review.updatedAt === reviewUpdatedAt);
     if (thread) queueReviewAcknowledgement(thread, button);
+    return;
+  }
+  if (action === "queue-next" && snapshot?.current && snapshot.current.id !== threadId) {
+    const before = nextInFocus(snapshot);
+    if (before?.id === threadId) return;
+    await placeThread(threadId, "focus", before?.id);
+    if (snapshot && nextInFocus(snapshot)?.id === threadId) {
+      const status = root.querySelector<HTMLElement>("[data-refresh-status]");
+      if (status) status.textContent = "Queued next in Focus.";
+    }
     return;
   }
   if (action === "current") return mutate("gajendra_set_current", { threadId });

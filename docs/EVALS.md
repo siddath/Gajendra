@@ -27,7 +27,7 @@ gauntlet includes it too.
 | Hook shared scope | The packaged hook reaches the native/MCP default data scope even with host-injected `PLUGIN_DATA`; state and content boundaries remain intact. |
 | Explicit lifecycle | Finish clears Ready without acknowledging response evidence; a closing reply stays in History. Reopen restores pending review. Exact continuation preserves prior history. Existing target priorities cannot be overwritten. |
 | Private restart | Saved metadata is neutral, account-scoped and private; the priority store excludes provider titles. |
-| Cross-client | MCP and native CLI agree on revisions and work lifecycle across interleaved changes. |
+| Cross-client | Compiled MCP and CLI agree on revisions, lifecycle and the same read-only shortlist. Exact placement preserves NOW and pending reviews. A group placement applies once or rejects the whole group, even across retries and stale requests. |
 
 ## Development loop
 

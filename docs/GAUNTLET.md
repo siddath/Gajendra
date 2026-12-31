@@ -1,6 +1,6 @@
 # Release gauntlet
 
-The current 0.4.0 source-release run is recorded in
+The historical 0.4.0 source-release run is recorded in
 [`evidence/gauntlet/report.json`](../evidence/gauntlet/report.json). It uses `--non-native-ui` and
 reports **partial**: the three AX-driver native UI/fullscreen/performance gates are not run in
 this restricted UI-control environment. Product evals are now a separate required gate. Narrow
@@ -13,6 +13,10 @@ linked from [PR #33](https://github.com/siddath/Gajendra/pull/33) and the
 Source checks, hosted CI, installed behavior, signing/notarization, clean-Mac acceptance and
 publication are distinct receipts. The procedure below is the required rerun sequence when a
 change invalidates a gate.
+
+For the 0.5.0 browser suite install the full Chromium build with `npx playwright install chromium`.
+The tests use Chromium's standard headless mode. The standalone headless shell can stall
+on the element stability check on macOS.
 
 ## Required sequence
 

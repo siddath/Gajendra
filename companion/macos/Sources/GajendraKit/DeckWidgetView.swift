@@ -1136,6 +1136,7 @@ public struct GajendraHoverCardView: View {
     @State private var isNowHovered = false
     @State private var isSearchHovered = false
     @State private var isRunningExpanded = true
+    @State private var isShortlistExpanded = false
     @State private var isReviewExpanded = true
     @State private var showsEarlierActivity = false
     @State private var historyFilter = "All"
@@ -1348,6 +1349,10 @@ public struct GajendraHoverCardView: View {
                 .padding(.vertical, 10)
                 .allowsHitTesting(!isQueueEditing)
             if normalizedSearchQuery.isEmpty {
+                if snapshot.cachedAt == nil, let items = snapshot.shortlist, !items.isEmpty {
+                    shortlistSection(items, snapshot: snapshot)
+                        .allowsHitTesting(!isQueueEditing)
+                }
                 reviewSummary(snapshot.reviewReadyThreads)
                     .id("gajendra-review")
                     .allowsHitTesting(!isQueueEditing)
@@ -2057,6 +2062,10 @@ public struct GajendraHoverCardView: View {
             setQueueEditing(!isQueueEditing)
         }
         Divider()
+        if !thread.isCurrent {
+            Button("Queue next") { model.queueNext(threadId: thread.id) }
+                .disabled(queueInteractionBlocked || isNext(thread))
+        }
         Button("Move Up") {
             guard canReorder else { return }
             model.apply(.move(threadId: thread.id, direction: .up))
@@ -2602,6 +2611,62 @@ public struct GajendraHoverCardView: View {
         .frame(maxWidth: .infinity, minHeight: 32 * contentScale, alignment: .leading)
     }
 
+    private func isNext(_ thread: DeckThread) -> Bool {
+        model.snapshot?.focus.first { !$0.isCurrent && $0.workState == "open" && $0.currentThreadId == $0.id }?.id == thread.id
+    }
+
+    private func shortlistSection(_ items: [RankedChat], snapshot: DeckSnapshot) -> some View {
+        let tint = Color.gajendraAccent(for: colorScheme)
+        return VStack(alignment: .leading, spacing: 0) {
+            Button { isShortlistExpanded.toggle() } label: {
+                HStack(spacing: 0) {
+                    statusSectionTitle("What needs me next?", icon: "list.number", count: items.count, tint: tint)
+                    sectionChevron(expanded: isShortlistExpanded)
+                }
+                .padding(.horizontal, 10 * contentScale)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.gajendraPress)
+            .gajendraHoverFeedback(tint: tint)
+            .accessibilityLabel("What needs me next?")
+            .accessibilityValue(isShortlistExpanded ? "Expanded" : "Collapsed")
+            Divider()
+            if isShortlistExpanded {
+                let threads = snapshot.allThreads
+                ForEach(items, id: \.threadId) { item in
+                    if let thread = threads.first(where: { $0.id == item.threadId }) {
+                        HStack(spacing: 8) {
+                            Button { model.open(thread) } label: {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    GajendraRecordTitle(title: thread.title, font: scaledFont(11.5, weight: .medium))
+                                    Text("\(item.reason) · \(thread.sourceName) · \(thread.project)")
+                                        .font(scaledFont(10, weight: .regular))
+                                        .foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.gajendraPress)
+                            .help("Open \(thread.title) in \(thread.sourceName)")
+                            if thread.isCurrent || isNext(thread) {
+                                Text(thread.isCurrent ? "NOW" : "Up next")
+                                    .font(scaledFont(10, weight: .semibold)).foregroundStyle(tint)
+                            } else {
+                                Button("Queue next") { model.queueNext(threadId: thread.id) }
+                                    .buttonStyle(.bordered).controlSize(.small)
+                                    .disabled(queueInteractionBlocked || isPreview)
+                                    .accessibilityLabel("Queue \(thread.title) next")
+                            }
+                        }
+                        .padding(.horizontal, 10 * contentScale)
+                        .padding(.vertical, 6 * contentScale)
+                        Divider()
+                    }
+                }
+            }
+        }
+    }
+
     private func reviewSummary(_ threads: [DeckThread]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { isReviewExpanded.toggle() } label: {
@@ -2977,6 +3042,8 @@ public struct GajendraHoverCardView: View {
     private func searchActions(_ thread: DeckThread) -> some View {
         if !thread.isCurrent && thread.workState != "completed" && thread.currentThreadId == thread.id {
             Button("Make NOW") { model.makeNow(threadId: thread.id) }
+            Button("Queue next") { model.queueNext(threadId: thread.id) }
+                .disabled(queueInteractionBlocked || isNext(thread))
             if thread.level != .focus {
                 Button("Move to Focus") { model.moveToLevel(threadId: thread.id, level: .focus) }
             }

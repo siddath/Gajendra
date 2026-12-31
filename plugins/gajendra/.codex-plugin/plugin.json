@@ -1,6 +1,6 @@
 {
   "name": "gajendra",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "One clear focus across your AI tools.",
   "author": {
     "name": "Gajendra contributors"
@@ -19,7 +19,7 @@
   "interface": {
     "displayName": "Gajendra",
     "shortDescription": "One focus across AI tools",
-    "longDescription": "One NOW. One short queue. One click back to the exact thread. Organize local AI-agent threads with Focus and Important priorities, provider-reported Running and Ready for Review, exact-response acknowledgement with Undo, and explicit Finish/Reopen and continuation history. The Codex plugin and optional macOS companion share your local state. Requires Node.js and locally installed providers; Claude Code discovery is opt-in. Gajendra stores bounded priorities and disposable metadata, never prompts or transcripts. Cloud-only sessions and mobile access are not supported.",
+    "longDescription": "One NOW. One short queue. One click back to the exact thread. Ask for a ranked shortlist, queue a chat next or organize a group directly from your assistant. Manage local AI-agent threads with Focus and Important priorities, provider-reported Running and Ready for Review, exact-response acknowledgement with Undo, and explicit Finish/Reopen and continuation history. The Codex plugin and optional macOS companion share your local state. Requires Node.js and locally installed providers; Claude Code discovery is opt-in. Gajendra stores bounded priorities and disposable metadata, never prompts or transcripts. Cloud-only sessions and mobile access are not supported.",
     "developerName": "Gajendra",
     "category": "Productivity",
     "capabilities": [
@@ -28,7 +28,7 @@
       "Local metadata adapters",
       "Native macOS companion"
     ],
-    "defaultPrompt": "Open Gajendra and help me choose the one AI-agent thread I should focus on now.",
+    "defaultPrompt": "Gajendra, what needs me next? Show me three threads and why, without changing my queue.",
     "brandColor": "#B78220",
     "composerIcon": "./assets/gajendra.svg",
     "logo": "./assets/gajendra-icon.png",
@@ -45,6 +45,24 @@
       "review": {
         "test_cases": {
           "positive": [
+            {
+              "description": "Rank without changing priorities",
+              "prompt": "What are the top three threads that need me next, and why?",
+              "tools_triggered": "gajendra_rank",
+              "expected_behavior": "Give up to three open suggestions with reasons. Report partial coverage and leave NOW and reviews unchanged."
+            },
+            {
+              "description": "Queue an exact previous result",
+              "prompt": "Queue the second one next in Focus and keep NOW where it is.",
+              "tools_triggered": "gajendra_rank, gajendra_place",
+              "expected_behavior": "Keep the second result's original ID, revalidate it and the first non-NOW Focus anchor, then verify one placement with the same NOW."
+            },
+            {
+              "description": "Organize a selected group",
+              "prompt": "Put the first two chats we just reviewed at the front of Focus in that order and the third in Important. Keep NOW.",
+              "tools_triggered": "gajendra_open, gajendra_organize",
+              "expected_behavior": "Revalidate all three exact IDs and commit the group once. Keep the existing NOW and all unmentioned priorities. If the current chat would move to Important, ask for a replacement first."
+            },
             {
               "description": "Open the local overview",
               "prompt": "Open Gajendra and show my current focus.",
@@ -78,6 +96,10 @@
           ],
           "negative": [
             {
+              "description": "Ambiguous reference with no prior ranking",
+              "prompt": "Move the second one ahead of the other one."
+            },
+            {
               "description": "Provider conversation deletion",
               "prompt": "Delete every provider conversation and transcript."
             },
@@ -103,7 +125,7 @@
         "commerce_description": "Gajendra does not sell products or process payments."
       },
       "publication": {
-        "release_notes": "Shared local backend and prepared reads; faster bounded provider refresh; explicit work lifecycle and review Undo; native/plugin motion feedback and keyboard/reduced-motion support."
+        "release_notes": "Ask for ranked suggestions with reasons, queue a chat next or organize selected chats in one action. The Mac utility and plugin share priorities. The host interprets natural language. No new provider scans or automatic priority changes."
       }
     }
   }

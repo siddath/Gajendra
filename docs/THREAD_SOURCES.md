@@ -39,6 +39,47 @@ source-generation budget and later store/process work. At the threshold it initi
 process-group and pipe-drain cleanup follows. Treat 85 seconds as a termination threshold, not a
 strict response-by SLO.
 
+## Selected ChatGPT conversations
+
+A local assistant or export tool with permission to read selected sidebar metadata can supply a
+small, private catalog. No login, session cookie or conversation body belongs in either file.
+On macOS the default configuration is `~/Library/Application Support/Gajendra/sources.json`.
+Add this entry to the existing version 1 `sources` array, preserving other sources.
+
+```json
+{
+  "id": "chatgpt",
+  "name": "ChatGPT",
+  "catalog": "~/Library/Application Support/Gajendra/chatgpt-selected.json",
+  "enabled": true,
+  "deepLinkSchemes": ["https"]
+}
+```
+
+For the catalog, use the conversation ID and destination from the same authorized record.
+The following example uses a synthetic ID. Replace it with an actual selected chat.
+
+```json
+{
+  "version": 1,
+  "threads": [{
+    "id": "00000000-0000-0000-0000-000000000001",
+    "title": "Review the prototype",
+    "project": "ChatGPT",
+    "updatedAt": "2026-12-01T10:30:00Z",
+    "status": "idle",
+    "deepLink": "https://chatgpt.com/c/00000000-0000-0000-0000-000000000001"
+  }]
+}
+```
+
+Keep both files readable only by their owner and outside the repository. Refresh Gajendra
+and check the `chatgpt:` ID before requesting placement. Only supply trusted links. The generic
+adapter validates the scheme. It does not authenticate the destination or verify chat ownership.
+The export is a snapshot. Update it from the host when selections or titles change. Gajendra
+does not monitor the ChatGPT sidebar. Remove the source entry to stop importing this catalog.
+Removing a source leaves its saved priorities intact.
+
 ## Running
 
 Running is an explicit provider status. It is shown across NOW, Focus, Important, and unprioritized

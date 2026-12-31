@@ -239,6 +239,10 @@ public final class DeckViewModel: ObservableObject {
         )
     }
 
+    public func queueNext(threadId: String) {
+        enqueue(kind: .intent(.queueNext(threadId: threadId)), actionName: "Queue next")
+    }
+
     public func moveToLevel(
         threadId: String,
         level: PriorityLevel?,

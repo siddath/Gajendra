@@ -21,6 +21,9 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "off",
     ...devices["Desktop Chrome"],
+    // The 1248 headless shell can stall waiting for a stable click target on macOS.
+    // Use the full bundled Chromium in headless mode, with the same assertions on CI.
+    channel: "chromium",
     viewport: { width: 980, height: 900 },
   },
   webServer: {

@@ -151,6 +151,21 @@ h2 { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 650; letter-spac
 .section-toggle, .running-heading { display: flex; width: 100%; justify-content: space-between; gap: 12px; align-items: center; padding: 9px 0; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); text-align: left; }
 .section-toggle { border-bottom: 0; border-radius: 8px; }
 .section-title { display: inline-flex; align-items: center; gap: 8px; }
+.shortlist { margin: -10px 0 0; }
+.shortlist .section-toggle { color: var(--accent-strong); }
+.shortlist .section-toggle:hover { background: var(--surface-raised); }
+.shortlist .shortlist-row { grid-template-columns: 1.25rem minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 11px 0; }
+.shortlist .shortlist-row::before { inset-inline: 0; }
+.shortlist-row.available-row a.record-title { display: grid; }
+.shortlist-row .record-title > span { grid-area: 1 / 1; position: static; white-space: normal; }
+.shortlist-index { color: var(--accent-strong); font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; }
+.shortlist-row .thread-meta { margin-top: 2px; }
+.shortlist-row .now-pill { margin: 0; }
+@media (max-width: 460px) {
+  .shortlist .shortlist-row { grid-template-columns: 1.25rem minmax(0, 1fr); }
+  .shortlist-index { align-self: start; line-height: 1.45; }
+  .shortlist-row > :last-child { grid-column: 2; justify-self: start; }
+}
 .section-heading { display: inline-flex; width: min(100%, 12rem); min-height: 32px; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 650; }
 .running-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; }
 .running-title { font-size: 16px; }
